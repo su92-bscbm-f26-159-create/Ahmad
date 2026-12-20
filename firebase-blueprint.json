@@ -1,0 +1,344 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Authenticated ESTORA account with role-based access and private contact details.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["buyer", "seller", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "fullName", "role", "createdAt", "updatedAt"]
+    },
+    "Property": {
+      "title": "Luxury Residence",
+      "description": "Real estate listing submitted by a seller or brokerage administrator.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "price": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "CHF"]
+        },
+        "bedrooms": {
+          "type": "number"
+        },
+        "bathrooms": {
+          "type": "number"
+        },
+        "areaSqFt": {
+          "type": "number"
+        },
+        "lotSize": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "yearBuilt": {
+          "type": "number"
+        },
+        "architect": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "propertyType": {
+          "type": "string",
+          "enum": ["Villa", "Penthouse", "Alpine Residence", "Estate", "Waterfront Pavilion", "Townhouse"]
+        },
+        "collection": {
+          "type": "string",
+          "enum": ["Coastal", "Urban Sanctuary", "Alpine", "Heritage", "Waterfront", "Architectural"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 2500
+        },
+        "features": {
+          "type": "array",
+          "description": "Bounded list of up to 12 architectural highlights."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "galleryImages": {
+          "type": "array",
+          "description": "Bounded list of up to 6 image paths."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "sold"]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "viewsCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "location",
+        "city",
+        "country",
+        "price",
+        "currency",
+        "bedrooms",
+        "bathrooms",
+        "areaSqFt",
+        "propertyType",
+        "collection",
+        "description",
+        "features",
+        "imageUrl",
+        "galleryImages",
+        "status",
+        "featured",
+        "sellerId",
+        "sellerName",
+        "viewsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedProperty": {
+      "title": "Saved Property",
+      "description": "Shortlisted residence saved by an authenticated buyer.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "propertyTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "propertyLocation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "propertyPrice": {
+          "type": "number"
+        },
+        "propertyCurrency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "CHF"]
+        },
+        "propertyImageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "propertyId",
+        "propertyTitle",
+        "propertyLocation",
+        "propertyPrice",
+        "propertyCurrency",
+        "propertyImageUrl",
+        "createdAt"
+      ]
+    },
+    "Inquiry": {
+      "title": "Viewing Inquiry",
+      "description": "Private viewing request or acquisition inquiry between buyer and seller.",
+      "type": "object",
+      "properties": {
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "propertyTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "buyerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "buyerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "preferredDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "scheduled", "completed", "declined", "cancelled"]
+        },
+        "sellerNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "propertyId",
+        "propertyTitle",
+        "buyerId",
+        "buyerName",
+        "buyerEmail",
+        "sellerId",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user account profiles containing PII and role assignment."
+    },
+    "/admins/{userId}": {
+      "schema": "string",
+      "description": "Trusted administrator lookup registry."
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/Property" },
+      "description": "Luxury property listings with moderation status lifecycle."
+    },
+    "/savedProperties/{savedId}": {
+      "schema": { "$ref": "#/entities/SavedProperty" },
+      "description": "Per-buyer saved residence shortlist entries."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Private viewing requests and buyer acquisition inquiries."
+    }
+  }
+}

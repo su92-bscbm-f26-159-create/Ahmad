@@ -1,0 +1,348 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Primitives & Hardened Helpers
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'su92-bscbm-f26-159@superior.edu.pk'
+      );
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || ((data[field] is int || data[field] is float) && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidStringList(listVal, maxItems, maxItemLen) {
+      return listVal is list &&
+        listVal.size() <= maxItems &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= maxItemLen));
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'fullName', 'phone', 'company', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+        isValidOptionalString(data, 'phone', 40) &&
+        isValidOptionalString(data, 'company', 120) &&
+        data.role in ['buyer', 'seller', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProperty(data) {
+      return data.keys().hasAll([
+          'title', 'location', 'city', 'country', 'price', 'currency',
+          'bedrooms', 'bathrooms', 'areaSqFt', 'propertyType', 'collection',
+          'description', 'features', 'imageUrl', 'galleryImages',
+          'status', 'featured', 'sellerId', 'sellerName', 'viewsCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'subtitle', 'location', 'city', 'country', 'price', 'currency',
+          'bedrooms', 'bathrooms', 'areaSqFt', 'lotSize', 'yearBuilt', 'architect',
+          'propertyType', 'collection', 'description', 'features', 'imageUrl', 'galleryImages',
+          'status', 'featured', 'sellerId', 'sellerName', 'adminNote', 'viewsCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        isValidOptionalString(data, 'subtitle', 180) &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 120 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        data.country is string && data.country.size() >= 2 && data.country.size() <= 80 &&
+        (data.price is int || data.price is float) && data.price > 0 && data.price <= 500000000 &&
+        data.currency in ['USD', 'EUR', 'GBP', 'CHF'] &&
+        (data.bedrooms is int || data.bedrooms is float) && data.bedrooms >= 0 && data.bedrooms <= 50 &&
+        (data.bathrooms is int || data.bathrooms is float) && data.bathrooms >= 0 && data.bathrooms <= 50 &&
+        (data.areaSqFt is int || data.areaSqFt is float) && data.areaSqFt >= 100 && data.areaSqFt <= 500000 &&
+        isValidOptionalString(data, 'lotSize', 60) &&
+        isValidOptionalNumber(data, 'yearBuilt', 1600, 2035) &&
+        isValidOptionalString(data, 'architect', 100) &&
+        data.propertyType in ['Villa', 'Penthouse', 'Alpine Residence', 'Estate', 'Waterfront Pavilion', 'Townhouse'] &&
+        data.collection in ['Coastal', 'Urban Sanctuary', 'Alpine', 'Heritage', 'Waterfront', 'Architectural'] &&
+        data.description is string && data.description.size() >= 20 && data.description.size() <= 2500 &&
+        isValidStringList(data.features, 12, 80) &&
+        data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500 &&
+        isValidStringList(data.galleryImages, 6, 500) &&
+        data.status in ['pending', 'approved', 'rejected', 'sold'] &&
+        data.featured is bool &&
+        data.sellerId is string && isValidId(data.sellerId) &&
+        data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 100 &&
+        isValidOptionalString(data, 'adminNote', 500) &&
+        (data.viewsCount is int || data.viewsCount is float) && data.viewsCount >= 0 && data.viewsCount <= 10000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedProperty(data) {
+      return data.keys().hasAll([
+          'userId', 'propertyId', 'propertyTitle', 'propertyLocation',
+          'propertyPrice', 'propertyCurrency', 'propertyImageUrl', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'propertyId', 'propertyTitle', 'propertyLocation',
+          'propertyPrice', 'propertyCurrency', 'propertyImageUrl', 'createdAt'
+        ]) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.propertyId is string && isValidId(data.propertyId) &&
+        data.propertyTitle is string && data.propertyTitle.size() >= 1 && data.propertyTitle.size() <= 120 &&
+        data.propertyLocation is string && data.propertyLocation.size() >= 1 && data.propertyLocation.size() <= 120 &&
+        (data.propertyPrice is int || data.propertyPrice is float) && data.propertyPrice > 0 && data.propertyPrice <= 500000000 &&
+        data.propertyCurrency in ['USD', 'EUR', 'GBP', 'CHF'] &&
+        data.propertyImageUrl is string && data.propertyImageUrl.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'propertyId', 'propertyTitle', 'buyerId', 'buyerName', 'buyerEmail',
+          'sellerId', 'message', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'propertyId', 'propertyTitle', 'buyerId', 'buyerName', 'buyerEmail',
+          'sellerId', 'preferredDate', 'message', 'status', 'sellerNote',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.propertyId is string && isValidId(data.propertyId) &&
+        data.propertyTitle is string && data.propertyTitle.size() >= 1 && data.propertyTitle.size() <= 120 &&
+        data.buyerId is string && isValidId(data.buyerId) &&
+        data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 100 &&
+        data.buyerEmail is string && data.buyerEmail.size() >= 5 && data.buyerEmail.size() <= 160 &&
+        data.sellerId is string && isValidId(data.sellerId) &&
+        isValidOptionalString(data, 'preferredDate', 32) &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 1200 &&
+        data.status in ['new', 'scheduled', 'completed', 'declined', 'cancelled'] &&
+        isValidOptionalString(data, 'sellerNote', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Users (Strict PII Isolation)
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isVerified() &&
+        request.auth.uid == userId &&
+        isValidUser(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role in ['buyer', 'seller'] || isAdmin());
+
+      allow update: if isValidId(userId) &&
+        isVerified() &&
+        isValidUser(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'company', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // Admins Registry (Console / Server Managed)
+    // ---------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Properties (Luxury Real Estate Listings)
+    // ---------------------------------------------------------
+    match /properties/{propertyId} {
+      allow get: if isValidId(propertyId) && (
+        existing().status == 'approved' ||
+        (isSignedIn() && existing().sellerId == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow list: if existing().status == 'approved' ||
+        (isSignedIn() && existing().sellerId == request.auth.uid) ||
+        isAdmin();
+
+      allow create: if isValidId(propertyId) &&
+        isVerified() &&
+        isValidProperty(incoming()) &&
+        incoming().sellerId == request.auth.uid &&
+        incoming().viewsCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (incoming().status == 'pending' && incoming().featured == false && !('adminNote' in incoming()))
+        );
+
+      allow update: if isValidId(propertyId) &&
+        isVerified() &&
+        isValidProperty(incoming()) &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().sellerId == request.auth.uid &&
+            existing().status != 'sold' &&
+            incoming().featured == existing().featured &&
+            incoming().viewsCount == existing().viewsCount &&
+            (
+              (
+                incoming().status == 'pending' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'title', 'subtitle', 'location', 'city', 'country', 'price', 'currency',
+                  'bedrooms', 'bathrooms', 'areaSqFt', 'lotSize', 'yearBuilt', 'architect',
+                  'propertyType', 'collection', 'description', 'features', 'imageUrl',
+                  'galleryImages', 'status', 'updatedAt'
+                ])
+              ) ||
+              (
+                existing().status == 'approved' &&
+                incoming().status == 'sold' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(propertyId) &&
+        isVerified() &&
+        (existing().sellerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------------------------------------------------------
+    // Saved Properties (Per-Buyer Shortlist)
+    // ---------------------------------------------------------
+    match /savedProperties/{savedId} {
+      allow get: if isValidId(savedId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(savedId) &&
+        isVerified() &&
+        isValidSavedProperty(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        savedId == request.auth.uid + '_' + incoming().propertyId &&
+        exists(/databases/$(database)/documents/properties/$(incoming().propertyId));
+
+      allow update: if false;
+
+      allow delete: if isValidId(savedId) &&
+        isVerified() &&
+        (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // ---------------------------------------------------------
+    // Inquiries & Private Viewing Requests
+    // ---------------------------------------------------------
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isSignedIn() && (
+        existing().buyerId == request.auth.uid ||
+        existing().sellerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().buyerId == request.auth.uid ||
+        existing().sellerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isValidId(inquiryId) &&
+        isVerified() &&
+        isValidInquiry(incoming()) &&
+        incoming().buyerId == request.auth.uid &&
+        incoming().status == 'new' &&
+        !('sellerNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/properties/$(incoming().propertyId)) &&
+        get(/databases/$(database)/documents/properties/$(incoming().propertyId)).data.sellerId == incoming().sellerId;
+
+      allow update: if isValidId(inquiryId) &&
+        isVerified() &&
+        isValidInquiry(incoming()) &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().buyerId == existing().buyerId &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().sellerId == request.auth.uid &&
+            existing().status in ['new', 'scheduled'] &&
+            incoming().status in ['scheduled', 'completed', 'declined'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sellerNote', 'updatedAt'])
+          ) ||
+          (
+            existing().buyerId == request.auth.uid &&
+            existing().status in ['new', 'scheduled'] &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(inquiryId) &&
+        isVerified() &&
+        (existing().buyerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------------------------------------------------------
+    // Connection Health Check
+    // ---------------------------------------------------------
+    match /test/{docId} {
+      allow get: if isValidId(docId) && isSignedIn();
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ESTORA",
+  "description": "Private international luxury real estate brokerage and property advisory platform with curated residences, buyer shortlists, seller listing management, and executive oversight.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
